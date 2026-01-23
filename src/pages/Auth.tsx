@@ -4,15 +4,16 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, ArrowLeft, Mail, Lock, Eye, EyeOff, Loader2, CheckCircle, User } from 'lucide-react';
+import { Moon, ArrowLeft, Mail, Lock, Eye, EyeOff, Loader2, CheckCircle, User, AlertCircle, RefreshCw } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { z } from 'zod';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 
 const emailSchema = z.string().email('Please enter a valid email address');
 const passwordSchema = z.string().min(6, 'Password must be at least 6 characters');
 const nameSchema = z.string().min(2, 'Name must be at least 2 characters');
 
-type AuthMode = 'login' | 'signup' | 'forgot-password' | 'reset-sent' | 'update-password';
+type AuthMode = 'login' | 'signup' | 'forgot-password' | 'reset-sent' | 'update-password' | 'verify-email';
 
 export default function Auth() {
   const [searchParams] = useSearchParams();
@@ -22,6 +23,7 @@ export default function Auth() {
     if (modeParam === 'forgot-password') return 'forgot-password';
     if (modeParam === 'signup') return 'signup';
     if (modeParam === 'update-password') return 'update-password';
+    if (modeParam === 'verify-email') return 'verify-email';
     return 'login';
   }, [modeParam]);
 
@@ -32,9 +34,10 @@ export default function Auth() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isResending, setIsResending] = useState(false);
   const [errors, setErrors] = useState<{ name?: string; email?: string; password?: string; confirmPassword?: string }>({});
   
-  const { signIn, signUp, resetPassword, updatePassword, user, loading } = useAuth();
+  const { signIn, signUp, resetPassword, updatePassword, resendVerificationEmail, user, loading, isEmailVerified } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -130,11 +133,8 @@ export default function Auth() {
             });
           }
         } else {
-          toast({
-            title: 'Account created!',
-            description: 'Welcome to CycleSync AI. Redirecting to dashboard...',
-          });
-          navigate('/onboarding');
+          // Show verification email sent screen
+          setMode('verify-email');
         }
       } else if (mode === 'forgot-password') {
         const { error } = await resetPassword(email);
@@ -208,6 +208,7 @@ export default function Auth() {
               {mode === 'forgot-password' && 'Reset your password'}
               {mode === 'reset-sent' && 'Check your email'}
               {mode === 'update-password' && 'Set new password'}
+              {mode === 'verify-email' && 'Verify your email'}
             </h1>
             <p className="text-muted-foreground text-sm mt-1">
               {mode === 'login' && 'Sign in to continue your journey'}
@@ -215,12 +216,84 @@ export default function Auth() {
               {mode === 'forgot-password' && "Enter your email and we'll send you a reset link"}
               {mode === 'reset-sent' && 'Click the link in your email to reset your password'}
               {mode === 'update-password' && 'Enter your new password below'}
+              {mode === 'verify-email' && 'We sent you a verification link'}
             </p>
           </div>
 
+          {/* Email verification status banner for logged-in users */}
+          {user && !isEmailVerified && mode === 'login' && (
+            <Alert className="mb-4 border-warning/50 bg-warning/10">
+              <AlertCircle className="h-4 w-4 text-warning" />
+              <AlertDescription className="text-warning-foreground flex items-center justify-between gap-2">
+                <span>Your email is not verified.</span>
+                <button
+                  onClick={async () => {
+                    if (!user?.email) return;
+                    setIsResending(true);
+                    const { error } = await resendVerificationEmail(user.email);
+                    setIsResending(false);
+                    if (error) {
+                      toast({ variant: 'destructive', title: 'Error', description: error.message });
+                    } else {
+                      toast({ title: 'Verification email sent!', description: 'Check your inbox.' });
+                    }
+                  }}
+                  disabled={isResending}
+                  className="text-sm font-medium underline hover:no-underline flex items-center gap-1"
+                >
+                  {isResending ? <RefreshCw className="w-3 h-3 animate-spin" /> : null}
+                  Resend
+                </button>
+              </AlertDescription>
+            </Alert>
+          )}
+
           {/* Form */}
           <div className="bg-card rounded-3xl shadow-card p-6 md:p-8">
-            {mode === 'reset-sent' ? (
+            {mode === 'verify-email' ? (
+              <div className="text-center py-4">
+                <div className="w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center mx-auto mb-4">
+                  <Mail className="w-8 h-8 text-primary" />
+                </div>
+                <h3 className="font-semibold mb-2">Check your inbox</h3>
+                <p className="text-sm text-muted-foreground mb-4">
+                  We've sent a verification link to <strong>{email}</strong>. 
+                  Click the link in your email to verify your account.
+                </p>
+                <div className="space-y-3">
+                  <Button
+                    variant="outline"
+                    onClick={async () => {
+                      if (!email) return;
+                      setIsResending(true);
+                      const { error } = await resendVerificationEmail(email);
+                      setIsResending(false);
+                      if (error) {
+                        toast({ variant: 'destructive', title: 'Error', description: error.message });
+                      } else {
+                        toast({ title: 'Verification email sent!', description: 'Check your inbox.' });
+                      }
+                    }}
+                    disabled={isResending}
+                    className="w-full"
+                  >
+                    {isResending ? (
+                      <RefreshCw className="w-4 h-4 animate-spin mr-2" />
+                    ) : (
+                      <Mail className="w-4 h-4 mr-2" />
+                    )}
+                    Resend Verification Email
+                  </Button>
+                  <Button 
+                    variant="ghost" 
+                    onClick={() => setMode('login')}
+                    className="w-full"
+                  >
+                    Back to Login
+                  </Button>
+                </div>
+              </div>
+            ) : mode === 'reset-sent' ? (
               <div className="text-center py-4">
                 <div className="w-16 h-16 rounded-full bg-energy-high/20 flex items-center justify-center mx-auto mb-4">
                   <CheckCircle className="w-8 h-8 text-energy-high" />
@@ -367,7 +440,7 @@ export default function Auth() {
             )}
 
             {/* Toggle mode */}
-            {mode !== 'reset-sent' && (
+            {mode !== 'reset-sent' && mode !== 'verify-email' && (
               <div className="mt-6 text-center text-sm">
                 {mode === 'login' && (
                   <p className="text-muted-foreground">
