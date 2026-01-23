@@ -36,10 +36,10 @@ export default function Landing() {
             <span className="font-display text-xl font-semibold">CycleSync AI</span>
           </div>
           <div className="flex items-center gap-4">
-            <Link to="/dashboard">
+            <Link to="/auth">
               <Button variant="ghost">Sign In</Button>
             </Link>
-            <Link to="/onboarding">
+            <Link to="/auth?mode=signup">
               <Button variant="hero">Get Started</Button>
             </Link>
           </div>
@@ -65,7 +65,7 @@ export default function Landing() {
             </p>
             
             <div className="flex flex-col sm:flex-row gap-4 justify-center animate-fade-in" style={{ animationDelay: '0.3s' }}>
-              <Link to="/onboarding">
+              <Link to="/auth?mode=signup">
                 <Button variant="hero" size="xl" className="w-full sm:w-auto">
                   Start Free
                   <ArrowRight className="w-5 h-5" />
@@ -268,7 +268,7 @@ export default function Landing() {
               Join thousands of women who've transformed their productivity by 
               honoring their natural rhythms.
             </p>
-            <Link to="/onboarding">
+            <Link to="/auth?mode=signup">
               <Button variant="hero" size="xl">
                 Get Started Free
                 <ArrowRight className="w-5 h-5" />
