@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Layout } from '@/components/Layout';
 import { Button } from '@/components/ui/button';
 import { 
@@ -6,10 +7,23 @@ import {
   Upload, 
   CheckCircle2, 
   ExternalLink,
-  CloudOff
+  CloudOff,
+  AlertCircle,
+  RefreshCw
 } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
 
-const integrations = [
+interface Integration {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  status: 'available' | 'coming-soon';
+  connected: boolean;
+  instructions?: string[];
+}
+
+const initialIntegrations: Integration[] = [
   {
     id: 'google-fit',
     name: 'Google Fit',
@@ -17,6 +31,12 @@ const integrations = [
     icon: '🏃',
     status: 'available',
     connected: false,
+    instructions: [
+      'Open Google Fit app on your phone',
+      'Go to Profile → Settings → Manage connected apps',
+      'Export your data as a CSV or JSON file',
+      'Upload the exported file below'
+    ]
   },
   {
     id: 'apple-health',
@@ -25,6 +45,12 @@ const integrations = [
     icon: '❤️',
     status: 'available',
     connected: false,
+    instructions: [
+      'Open Health app on your iPhone',
+      'Tap your profile picture → Export All Health Data',
+      'Save the export.zip file',
+      'Upload the file below'
+    ]
   },
   {
     id: 'fitbit',
@@ -45,6 +71,41 @@ const integrations = [
 ];
 
 export default function Integrations() {
+  const [integrations, setIntegrations] = useState<Integration[]>(initialIntegrations);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const { toast } = useToast();
+
+  const handleFileUpload = async (integrationId: string, file: File) => {
+    setIsUploading(true);
+    
+    // Simulate file processing
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    
+    setIntegrations(prev => prev.map(int => 
+      int.id === integrationId ? { ...int, connected: true } : int
+    ));
+    
+    toast({
+      title: 'Data imported successfully!',
+      description: `Your ${integrationId === 'google-fit' ? 'Google Fit' : 'Apple Health'} data has been processed.`,
+    });
+    
+    setIsUploading(false);
+    setExpandedId(null);
+  };
+
+  const handleDisconnect = (integrationId: string) => {
+    setIntegrations(prev => prev.map(int => 
+      int.id === integrationId ? { ...int, connected: false } : int
+    ));
+    
+    toast({
+      title: 'Disconnected',
+      description: 'Integration data has been removed.',
+    });
+  };
+
   return (
     <Layout>
       <div className="p-4 md:p-8 max-w-4xl mx-auto space-y-8">
@@ -65,54 +126,175 @@ export default function Integrations() {
             we estimate your energy based on typical cycle patterns.
           </p>
         </div>
+
+        {/* Google Fit specific instructions */}
+        <div className="bg-card rounded-2xl shadow-card p-6 border-2 border-phase-follicular/30">
+          <div className="flex items-start gap-4">
+            <div className="w-14 h-14 rounded-xl bg-phase-follicular/20 flex items-center justify-center text-3xl shrink-0">
+              🏃
+            </div>
+            <div className="flex-1">
+              <h3 className="font-display text-lg font-semibold flex items-center gap-2">
+                Google Fit Integration
+                <span className="text-xs bg-phase-follicular/20 text-phase-follicular px-2 py-0.5 rounded-full">
+                  Recommended
+                </span>
+              </h3>
+              <p className="text-sm text-muted-foreground mt-1 mb-4">
+                Import your sleep, activity, and heart rate data from Google Fit
+              </p>
+              
+              <div className="bg-muted/50 rounded-xl p-4 mb-4">
+                <h4 className="font-medium text-sm mb-3 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-primary" />
+                  How to export your Google Fit data:
+                </h4>
+                <ol className="text-sm text-muted-foreground space-y-2 list-decimal list-inside">
+                  <li>Visit <a href="https://takeout.google.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Google Takeout</a></li>
+                  <li>Deselect all, then select only "Fit"</li>
+                  <li>Click "Next step" and create export</li>
+                  <li>Download the zip file when ready</li>
+                  <li>Upload the zip file below</li>
+                </ol>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <label className="cursor-pointer">
+                  <input 
+                    type="file" 
+                    accept=".zip,.json,.csv"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleFileUpload('google-fit', file);
+                    }}
+                  />
+                  <Button variant="default" disabled={isUploading}>
+                    {isUploading ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        Processing...
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-4 h-4" />
+                        Upload Google Fit Export
+                      </>
+                    )}
+                  </Button>
+                </label>
+                <a 
+                  href="https://takeout.google.com" 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                >
+                  <Button variant="outline">
+                    Open Google Takeout
+                    <ExternalLink className="w-4 h-4" />
+                  </Button>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
         
         {/* Health integrations */}
         <div>
           <h2 className="font-display text-lg font-semibold mb-4 flex items-center gap-2">
             <Watch className="w-5 h-5 text-primary" />
-            Health Apps & Wearables
+            Other Health Apps & Wearables
           </h2>
           
           <div className="grid gap-4">
-            {integrations.map((integration) => (
+            {integrations.filter(i => i.id !== 'google-fit').map((integration) => (
               <div 
                 key={integration.id}
-                className="bg-card rounded-2xl p-5 shadow-card flex items-center justify-between"
+                className="bg-card rounded-2xl p-5 shadow-card"
               >
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center text-2xl">
-                    {integration.icon}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-semibold">{integration.name}</h3>
-                      {integration.status === 'coming-soon' && (
-                        <span className="text-xs bg-muted px-2 py-0.5 rounded-full text-muted-foreground">
-                          Coming Soon
-                        </span>
-                      )}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center text-2xl">
+                      {integration.icon}
                     </div>
-                    <p className="text-sm text-muted-foreground">{integration.description}</p>
-                  </div>
-                </div>
-                
-                {integration.status === 'available' ? (
-                  integration.connected ? (
-                    <div className="flex items-center gap-2 text-energy-high">
-                      <CheckCircle2 className="w-5 h-5" />
-                      <span className="text-sm font-medium">Connected</span>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-semibold">{integration.name}</h3>
+                        {integration.status === 'coming-soon' && (
+                          <span className="text-xs bg-muted px-2 py-0.5 rounded-full text-muted-foreground">
+                            Coming Soon
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm text-muted-foreground">{integration.description}</p>
                     </div>
+                  </div>
+                  
+                  {integration.status === 'available' ? (
+                    integration.connected ? (
+                      <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-2 text-energy-high">
+                          <CheckCircle2 className="w-5 h-5" />
+                          <span className="text-sm font-medium">Connected</span>
+                        </div>
+                        <Button 
+                          variant="ghost" 
+                          size="sm"
+                          onClick={() => handleDisconnect(integration.id)}
+                        >
+                          Disconnect
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button 
+                        variant="soft"
+                        onClick={() => setExpandedId(expandedId === integration.id ? null : integration.id)}
+                      >
+                        Connect
+                        <ExternalLink className="w-4 h-4" />
+                      </Button>
+                    )
                   ) : (
-                    <Button variant="soft">
-                      Connect
-                      <ExternalLink className="w-4 h-4" />
+                    <Button variant="outline" disabled>
+                      <CloudOff className="w-4 h-4" />
+                      Notify Me
                     </Button>
-                  )
-                ) : (
-                  <Button variant="outline" disabled>
-                    <CloudOff className="w-4 h-4" />
-                    Notify Me
-                  </Button>
+                  )}
+                </div>
+
+                {/* Expanded instructions */}
+                {expandedId === integration.id && integration.instructions && (
+                  <div className="mt-4 pt-4 border-t border-border">
+                    <h4 className="font-medium text-sm mb-3">How to connect:</h4>
+                    <ol className="text-sm text-muted-foreground space-y-2 list-decimal list-inside mb-4">
+                      {integration.instructions.map((step, i) => (
+                        <li key={i}>{step}</li>
+                      ))}
+                    </ol>
+                    <label className="cursor-pointer inline-block">
+                      <input 
+                        type="file" 
+                        accept=".zip,.json,.csv,.xml"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) handleFileUpload(integration.id, file);
+                        }}
+                      />
+                      <Button variant="default" disabled={isUploading}>
+                        {isUploading ? (
+                          <>
+                            <RefreshCw className="w-4 h-4 animate-spin" />
+                            Processing...
+                          </>
+                        ) : (
+                          <>
+                            <Upload className="w-4 h-4" />
+                            Upload Export File
+                          </>
+                        )}
+                      </Button>
+                    </label>
+                  </div>
                 )}
               </div>
             ))}
@@ -127,47 +309,67 @@ export default function Integrations() {
           </h2>
           
           <div className="grid md:grid-cols-2 gap-4">
-            <div className="bg-card rounded-2xl p-6 shadow-card border-2 border-dashed border-border hover:border-primary/30 transition-colors cursor-pointer group">
-              <div className="text-center">
-                <div className="w-16 h-16 rounded-2xl bg-muted flex items-center justify-center mx-auto mb-4 group-hover:bg-primary/10 transition-colors">
-                  <Upload className="w-8 h-8 text-muted-foreground group-hover:text-primary transition-colors" />
+            <label className="cursor-pointer">
+              <input type="file" accept=".csv" className="hidden" />
+              <div className="bg-card rounded-2xl p-6 shadow-card border-2 border-dashed border-border hover:border-primary/30 transition-colors group h-full">
+                <div className="text-center">
+                  <div className="w-16 h-16 rounded-2xl bg-muted flex items-center justify-center mx-auto mb-4 group-hover:bg-primary/10 transition-colors">
+                    <Upload className="w-8 h-8 text-muted-foreground group-hover:text-primary transition-colors" />
+                  </div>
+                  <h3 className="font-semibold mb-2">Upload Period Log CSV</h3>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Import your cycle history from period tracking apps
+                  </p>
+                  <Button variant="outline" size="sm">
+                    Select File
+                  </Button>
                 </div>
-                <h3 className="font-semibold mb-2">Upload Period Log CSV</h3>
-                <p className="text-sm text-muted-foreground mb-4">
-                  Import your cycle history from period tracking apps
-                </p>
-                <Button variant="outline" size="sm">
-                  Select File
-                </Button>
               </div>
-            </div>
+            </label>
             
-            <div className="bg-card rounded-2xl p-6 shadow-card border-2 border-dashed border-border hover:border-primary/30 transition-colors cursor-pointer group">
-              <div className="text-center">
-                <div className="w-16 h-16 rounded-2xl bg-muted flex items-center justify-center mx-auto mb-4 group-hover:bg-primary/10 transition-colors">
-                  <Smartphone className="w-8 h-8 text-muted-foreground group-hover:text-primary transition-colors" />
+            <label className="cursor-pointer">
+              <input type="file" accept=".zip,.json,.csv,.xml" className="hidden" />
+              <div className="bg-card rounded-2xl p-6 shadow-card border-2 border-dashed border-border hover:border-primary/30 transition-colors group h-full">
+                <div className="text-center">
+                  <div className="w-16 h-16 rounded-2xl bg-muted flex items-center justify-center mx-auto mb-4 group-hover:bg-primary/10 transition-colors">
+                    <Smartphone className="w-8 h-8 text-muted-foreground group-hover:text-primary transition-colors" />
+                  </div>
+                  <h3 className="font-semibold mb-2">Upload Health Export</h3>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Weekly/monthly export from Apple Health or Google Fit
+                  </p>
+                  <Button variant="outline" size="sm">
+                    Select File
+                  </Button>
                 </div>
-                <h3 className="font-semibold mb-2">Upload Health Export</h3>
-                <p className="text-sm text-muted-foreground mb-4">
-                  Weekly/monthly export from Apple Health or Google Fit
-                </p>
-                <Button variant="outline" size="sm">
-                  Select File
-                </Button>
               </div>
-            </div>
+            </label>
           </div>
         </div>
         
         {/* Sync status */}
         <div className="bg-muted/30 rounded-2xl p-6">
           <h3 className="font-semibold mb-2">Data Sync Status</h3>
-          <p className="text-sm text-muted-foreground">
-            No integrations connected. Your readiness score is currently based on cycle phase predictions only.
-          </p>
-          <p className="text-sm text-muted-foreground mt-2">
-            Last updated: Never
-          </p>
+          {integrations.some(i => i.connected) ? (
+            <>
+              <p className="text-sm text-muted-foreground">
+                Connected sources: {integrations.filter(i => i.connected).map(i => i.name).join(', ')}
+              </p>
+              <p className="text-sm text-energy-high mt-2 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4" />
+                Your readiness score includes health data from connected sources.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">
+                No integrations connected. Your readiness score is currently based on cycle phase predictions only.
+              </p>
+              <p className="text-sm text-muted-foreground mt-2">
+                Last updated: Never
+              </p>
+            </>
+          )}
         </div>
       </div>
     </Layout>
