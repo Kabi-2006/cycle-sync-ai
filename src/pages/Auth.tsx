@@ -4,14 +4,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, ArrowLeft, Mail, Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Moon, ArrowLeft, Mail, Lock, Eye, EyeOff, Loader2, CheckCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { z } from 'zod';
 
 const emailSchema = z.string().email('Please enter a valid email address');
 const passwordSchema = z.string().min(6, 'Password must be at least 6 characters');
 
-type AuthMode = 'login' | 'signup' | 'forgot-password' | 'reset-confirm';
+type AuthMode = 'login' | 'signup' | 'forgot-password' | 'reset-sent' | 'update-password';
 
 export default function Auth() {
   const [searchParams] = useSearchParams();
@@ -20,7 +20,7 @@ export default function Auth() {
   const [mode, setMode] = useState<AuthMode>(
     modeParam === 'forgot-password' ? 'forgot-password' : 
     modeParam === 'signup' ? 'signup' : 
-    modeParam === 'reset-confirm' ? 'reset-confirm' : 'login'
+    modeParam === 'update-password' ? 'update-password' : 'login'
   );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -29,32 +29,35 @@ export default function Auth() {
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string; confirmPassword?: string }>({});
   
-  const { signIn, signUp, resetPassword, user, loading } = useAuth();
+  const { signIn, signUp, resetPassword, updatePassword, user, loading } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
 
   useEffect(() => {
-    if (!loading && user) {
+    // Don't redirect if user is updating password
+    if (!loading && user && mode !== 'update-password') {
       navigate('/dashboard');
     }
-  }, [user, loading, navigate]);
+  }, [user, loading, navigate, mode]);
 
   const validateForm = () => {
     const newErrors: { email?: string; password?: string; confirmPassword?: string } = {};
     
-    const emailResult = emailSchema.safeParse(email);
-    if (!emailResult.success) {
-      newErrors.email = emailResult.error.errors[0].message;
+    if (mode !== 'update-password') {
+      const emailResult = emailSchema.safeParse(email);
+      if (!emailResult.success) {
+        newErrors.email = emailResult.error.errors[0].message;
+      }
     }
 
-    if (mode !== 'forgot-password') {
+    if (mode !== 'forgot-password' && mode !== 'reset-sent') {
       const passwordResult = passwordSchema.safeParse(password);
       if (!passwordResult.success) {
         newErrors.password = passwordResult.error.errors[0].message;
       }
     }
 
-    if (mode === 'signup' && password !== confirmPassword) {
+    if ((mode === 'signup' || mode === 'update-password') && password !== confirmPassword) {
       newErrors.confirmPassword = 'Passwords do not match';
     }
 
@@ -125,11 +128,22 @@ export default function Auth() {
             description: error.message,
           });
         } else {
+          setMode('reset-sent');
+        }
+      } else if (mode === 'update-password') {
+        const { error } = await updatePassword(password);
+        if (error) {
           toast({
-            title: 'Reset email sent',
-            description: 'Check your inbox for password reset instructions.',
+            variant: 'destructive',
+            title: 'Error updating password',
+            description: error.message,
           });
-          setMode('login');
+        } else {
+          toast({
+            title: 'Password updated!',
+            description: 'Your password has been successfully changed.',
+          });
+          navigate('/dashboard');
         }
       }
     } finally {
@@ -175,155 +189,194 @@ export default function Auth() {
               {mode === 'login' && 'Welcome back'}
               {mode === 'signup' && 'Create your account'}
               {mode === 'forgot-password' && 'Reset your password'}
-              {mode === 'reset-confirm' && 'Check your email'}
+              {mode === 'reset-sent' && 'Check your email'}
+              {mode === 'update-password' && 'Set new password'}
             </h1>
             <p className="text-muted-foreground text-sm mt-1">
               {mode === 'login' && 'Sign in to continue your journey'}
               {mode === 'signup' && 'Start optimizing your productivity'}
-              {mode === 'forgot-password' && "We'll send you a reset link"}
-              {mode === 'reset-confirm' && 'Click the link in your email to reset your password'}
+              {mode === 'forgot-password' && "Enter your email and we'll send you a reset link"}
+              {mode === 'reset-sent' && 'Click the link in your email to reset your password'}
+              {mode === 'update-password' && 'Enter your new password below'}
             </p>
           </div>
 
           {/* Form */}
           <div className="bg-card rounded-3xl shadow-card p-6 md:p-8">
-            <form onSubmit={handleSubmit} className="space-y-5">
-              {/* Email */}
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <Input
-                    id="email"
-                    type="email"
-                    placeholder="you@example.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className={`pl-10 ${errors.email ? 'border-destructive' : ''}`}
-                  />
+            {mode === 'reset-sent' ? (
+              <div className="text-center py-4">
+                <div className="w-16 h-16 rounded-full bg-energy-high/20 flex items-center justify-center mx-auto mb-4">
+                  <CheckCircle className="w-8 h-8 text-energy-high" />
                 </div>
-                {errors.email && (
-                  <p className="text-sm text-destructive">{errors.email}</p>
-                )}
+                <h3 className="font-semibold mb-2">Email sent!</h3>
+                <p className="text-sm text-muted-foreground mb-6">
+                  We've sent a password reset link to <strong>{email}</strong>. 
+                  Check your inbox and click the link to set a new password.
+                </p>
+                <Button 
+                  variant="outline" 
+                  onClick={() => setMode('login')}
+                  className="w-full"
+                >
+                  Back to Login
+                </Button>
               </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-5">
+                {/* Email (not shown for update-password) */}
+                {mode !== 'update-password' && (
+                  <div className="space-y-2">
+                    <Label htmlFor="email">Email</Label>
+                    <div className="relative">
+                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                      <Input
+                        id="email"
+                        type="email"
+                        placeholder="you@example.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className={`pl-10 ${errors.email ? 'border-destructive' : ''}`}
+                      />
+                    </div>
+                    {errors.email && (
+                      <p className="text-sm text-destructive">{errors.email}</p>
+                    )}
+                  </div>
+                )}
 
-              {/* Password (not shown for forgot-password) */}
-              {mode !== 'forgot-password' && mode !== 'reset-confirm' && (
-                <div className="space-y-2">
-                  <Label htmlFor="password">Password</Label>
-                  <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <Input
-                      id="password"
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder="••••••••"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className={`pl-10 pr-10 ${errors.password ? 'border-destructive' : ''}`}
-                    />
+                {/* Password (not shown for forgot-password) */}
+                {mode !== 'forgot-password' && (
+                  <div className="space-y-2">
+                    <Label htmlFor="password">
+                      {mode === 'update-password' ? 'New Password' : 'Password'}
+                    </Label>
+                    <div className="relative">
+                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                      <Input
+                        id="password"
+                        type={showPassword ? 'text' : 'password'}
+                        placeholder="••••••••"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className={`pl-10 pr-10 ${errors.password ? 'border-destructive' : ''}`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                    {errors.password && (
+                      <p className="text-sm text-destructive">{errors.password}</p>
+                    )}
+                  </div>
+                )}
+
+                {/* Confirm Password (for signup and update-password) */}
+                {(mode === 'signup' || mode === 'update-password') && (
+                  <div className="space-y-2">
+                    <Label htmlFor="confirmPassword">Confirm Password</Label>
+                    <div className="relative">
+                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                      <Input
+                        id="confirmPassword"
+                        type={showPassword ? 'text' : 'password'}
+                        placeholder="••••••••"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        className={`pl-10 ${errors.confirmPassword ? 'border-destructive' : ''}`}
+                      />
+                    </div>
+                    {errors.confirmPassword && (
+                      <p className="text-sm text-destructive">{errors.confirmPassword}</p>
+                    )}
+                  </div>
+                )}
+
+                {/* Forgot password link (only for login) */}
+                {mode === 'login' && (
+                  <div className="text-right">
                     <button
                       type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      onClick={() => setMode('forgot-password')}
+                      className="text-sm text-primary hover:underline"
                     >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      Forgot password?
                     </button>
                   </div>
-                  {errors.password && (
-                    <p className="text-sm text-destructive">{errors.password}</p>
-                  )}
-                </div>
-              )}
-
-              {/* Confirm Password (only for signup) */}
-              {mode === 'signup' && (
-                <div className="space-y-2">
-                  <Label htmlFor="confirmPassword">Confirm Password</Label>
-                  <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <Input
-                      id="confirmPassword"
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder="••••••••"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      className={`pl-10 ${errors.confirmPassword ? 'border-destructive' : ''}`}
-                    />
-                  </div>
-                  {errors.confirmPassword && (
-                    <p className="text-sm text-destructive">{errors.confirmPassword}</p>
-                  )}
-                </div>
-              )}
-
-              {/* Forgot password link (only for login) */}
-              {mode === 'login' && (
-                <div className="text-right">
-                  <button
-                    type="button"
-                    onClick={() => setMode('forgot-password')}
-                    className="text-sm text-primary hover:underline"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-              )}
-
-              {/* Submit button */}
-              <Button 
-                type="submit" 
-                className="w-full" 
-                disabled={isLoading}
-              >
-                {isLoading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <>
-                    {mode === 'login' && 'Sign In'}
-                    {mode === 'signup' && 'Create Account'}
-                    {mode === 'forgot-password' && 'Send Reset Link'}
-                    {mode === 'reset-confirm' && 'Back to Login'}
-                  </>
                 )}
-              </Button>
-            </form>
+
+                {/* Submit button */}
+                <Button 
+                  type="submit" 
+                  className="w-full" 
+                  disabled={isLoading}
+                >
+                  {isLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <>
+                      {mode === 'login' && 'Sign In'}
+                      {mode === 'signup' && 'Create Account'}
+                      {mode === 'forgot-password' && 'Send Reset Link'}
+                      {mode === 'update-password' && 'Update Password'}
+                    </>
+                  )}
+                </Button>
+              </form>
+            )}
 
             {/* Toggle mode */}
-            <div className="mt-6 text-center text-sm">
-              {mode === 'login' && (
-                <p className="text-muted-foreground">
-                  Don't have an account?{' '}
-                  <button
-                    onClick={() => setMode('signup')}
-                    className="text-primary font-medium hover:underline"
-                  >
-                    Sign up
-                  </button>
-                </p>
-              )}
-              {mode === 'signup' && (
-                <p className="text-muted-foreground">
-                  Already have an account?{' '}
-                  <button
-                    onClick={() => setMode('login')}
-                    className="text-primary font-medium hover:underline"
-                  >
-                    Sign in
-                  </button>
-                </p>
-              )}
-              {(mode === 'forgot-password' || mode === 'reset-confirm') && (
-                <p className="text-muted-foreground">
-                  Remember your password?{' '}
-                  <button
-                    onClick={() => setMode('login')}
-                    className="text-primary font-medium hover:underline"
-                  >
-                    Sign in
-                  </button>
-                </p>
-              )}
-            </div>
+            {mode !== 'reset-sent' && (
+              <div className="mt-6 text-center text-sm">
+                {mode === 'login' && (
+                  <p className="text-muted-foreground">
+                    Don't have an account?{' '}
+                    <button
+                      onClick={() => setMode('signup')}
+                      className="text-primary font-medium hover:underline"
+                    >
+                      Sign up
+                    </button>
+                  </p>
+                )}
+                {mode === 'signup' && (
+                  <p className="text-muted-foreground">
+                    Already have an account?{' '}
+                    <button
+                      onClick={() => setMode('login')}
+                      className="text-primary font-medium hover:underline"
+                    >
+                      Sign in
+                    </button>
+                  </p>
+                )}
+                {mode === 'forgot-password' && (
+                  <p className="text-muted-foreground">
+                    Remember your password?{' '}
+                    <button
+                      onClick={() => setMode('login')}
+                      className="text-primary font-medium hover:underline"
+                    >
+                      Sign in
+                    </button>
+                  </p>
+                )}
+                {mode === 'update-password' && (
+                  <p className="text-muted-foreground">
+                    Changed your mind?{' '}
+                    <button
+                      onClick={() => navigate('/dashboard')}
+                      className="text-primary font-medium hover:underline"
+                    >
+                      Go to dashboard
+                    </button>
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Disclaimer */}

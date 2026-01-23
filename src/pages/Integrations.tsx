@@ -9,9 +9,13 @@ import {
   ExternalLink,
   CloudOff,
   AlertCircle,
-  RefreshCw
+  RefreshCw,
+  Moon,
+  Footprints,
+  Heart
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { parseGoogleFitExport, ParsedHealthSummary } from '@/lib/googleFitParser';
 
 interface Integration {
   id: string;
@@ -21,6 +25,7 @@ interface Integration {
   status: 'available' | 'coming-soon';
   connected: boolean;
   instructions?: string[];
+  healthSummary?: ParsedHealthSummary;
 }
 
 const initialIntegrations: Integration[] = [
@@ -74,31 +79,60 @@ export default function Integrations() {
   const [integrations, setIntegrations] = useState<Integration[]>(initialIntegrations);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [googleFitSummary, setGoogleFitSummary] = useState<ParsedHealthSummary | null>(null);
   const { toast } = useToast();
 
   const handleFileUpload = async (integrationId: string, file: File) => {
     setIsUploading(true);
     
-    // Simulate file processing
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
-    setIntegrations(prev => prev.map(int => 
-      int.id === integrationId ? { ...int, connected: true } : int
-    ));
-    
-    toast({
-      title: 'Data imported successfully!',
-      description: `Your ${integrationId === 'google-fit' ? 'Google Fit' : 'Apple Health'} data has been processed.`,
-    });
-    
-    setIsUploading(false);
-    setExpandedId(null);
+    try {
+      if (integrationId === 'google-fit') {
+        const { summary } = await parseGoogleFitExport(file);
+        setGoogleFitSummary(summary);
+        
+        setIntegrations(prev => prev.map(int => 
+          int.id === integrationId 
+            ? { ...int, connected: true, healthSummary: summary } 
+            : int
+        ));
+        
+        toast({
+          title: 'Google Fit data imported!',
+          description: `Analyzed ${summary.daysOfData} days of data. Your readiness score is ${summary.readinessScore}%.`,
+        });
+      } else {
+        // For other integrations, simulate processing
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        
+        setIntegrations(prev => prev.map(int => 
+          int.id === integrationId ? { ...int, connected: true } : int
+        ));
+        
+        toast({
+          title: 'Data imported successfully!',
+          description: `Your ${integrationId === 'apple-health' ? 'Apple Health' : integrationId} data has been processed.`,
+        });
+      }
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Import failed',
+        description: error instanceof Error ? error.message : 'Failed to parse the file. Please try a different format.',
+      });
+    } finally {
+      setIsUploading(false);
+      setExpandedId(null);
+    }
   };
 
   const handleDisconnect = (integrationId: string) => {
     setIntegrations(prev => prev.map(int => 
-      int.id === integrationId ? { ...int, connected: false } : int
+      int.id === integrationId ? { ...int, connected: false, healthSummary: undefined } : int
     ));
+    
+    if (integrationId === 'google-fit') {
+      setGoogleFitSummary(null);
+    }
     
     toast({
       title: 'Disconnected',
@@ -134,66 +168,156 @@ export default function Integrations() {
               🏃
             </div>
             <div className="flex-1">
-              <h3 className="font-display text-lg font-semibold flex items-center gap-2">
-                Google Fit Integration
-                <span className="text-xs bg-phase-follicular/20 text-phase-follicular px-2 py-0.5 rounded-full">
-                  Recommended
-                </span>
-              </h3>
-              <p className="text-sm text-muted-foreground mt-1 mb-4">
-                Import your sleep, activity, and heart rate data from Google Fit
-              </p>
-              
-              <div className="bg-muted/50 rounded-xl p-4 mb-4">
-                <h4 className="font-medium text-sm mb-3 flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-primary" />
-                  How to export your Google Fit data:
-                </h4>
-                <ol className="text-sm text-muted-foreground space-y-2 list-decimal list-inside">
-                  <li>Visit <a href="https://takeout.google.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Google Takeout</a></li>
-                  <li>Deselect all, then select only "Fit"</li>
-                  <li>Click "Next step" and create export</li>
-                  <li>Download the zip file when ready</li>
-                  <li>Upload the zip file below</li>
-                </ol>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <label className="cursor-pointer">
-                  <input 
-                    type="file" 
-                    accept=".zip,.json,.csv"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) handleFileUpload('google-fit', file);
-                    }}
-                  />
-                  <Button variant="default" disabled={isUploading}>
-                    {isUploading ? (
-                      <>
-                        <RefreshCw className="w-4 h-4 animate-spin" />
-                        Processing...
-                      </>
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="font-display text-lg font-semibold flex items-center gap-2">
+                    Google Fit Integration
+                    {googleFitSummary ? (
+                      <span className="text-xs bg-energy-high/20 text-energy-high px-2 py-0.5 rounded-full flex items-center gap-1">
+                        <CheckCircle2 className="w-3 h-3" />
+                        Connected
+                      </span>
                     ) : (
-                      <>
-                        <Upload className="w-4 h-4" />
-                        Upload Google Fit Export
-                      </>
+                      <span className="text-xs bg-phase-follicular/20 text-phase-follicular px-2 py-0.5 rounded-full">
+                        Recommended
+                      </span>
                     )}
+                  </h3>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Import your sleep, activity, and heart rate data from Google Fit
+                  </p>
+                </div>
+                {googleFitSummary && (
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    onClick={() => handleDisconnect('google-fit')}
+                  >
+                    Disconnect
                   </Button>
-                </label>
-                <a 
-                  href="https://takeout.google.com" 
-                  target="_blank" 
-                  rel="noopener noreferrer"
-                >
-                  <Button variant="outline">
-                    Open Google Takeout
-                    <ExternalLink className="w-4 h-4" />
-                  </Button>
-                </a>
+                )}
               </div>
+              
+              {googleFitSummary ? (
+                <>
+                  {/* Health Summary Cards */}
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+                    <div className="bg-primary/5 rounded-xl p-4 text-center">
+                      <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center mx-auto mb-2">
+                        <Moon className="w-5 h-5 text-primary" />
+                      </div>
+                      <div className="text-2xl font-bold text-foreground">{googleFitSummary.avgSleep}h</div>
+                      <div className="text-xs text-muted-foreground">Avg Sleep</div>
+                    </div>
+                    <div className="bg-phase-follicular/10 rounded-xl p-4 text-center">
+                      <div className="w-10 h-10 rounded-full bg-phase-follicular/20 flex items-center justify-center mx-auto mb-2">
+                        <Footprints className="w-5 h-5 text-phase-follicular" />
+                      </div>
+                      <div className="text-2xl font-bold text-foreground">{(googleFitSummary.avgSteps / 1000).toFixed(1)}k</div>
+                      <div className="text-xs text-muted-foreground">Avg Steps</div>
+                    </div>
+                    <div className="bg-phase-ovulation/10 rounded-xl p-4 text-center">
+                      <div className="w-10 h-10 rounded-full bg-phase-ovulation/20 flex items-center justify-center mx-auto mb-2">
+                        <Heart className="w-5 h-5 text-phase-ovulation" />
+                      </div>
+                      <div className="text-2xl font-bold text-foreground">{googleFitSummary.avgHeartRate}</div>
+                      <div className="text-xs text-muted-foreground">Avg BPM</div>
+                    </div>
+                    <div className="bg-energy-high/10 rounded-xl p-4 text-center">
+                      <div className="w-10 h-10 rounded-full bg-energy-high/20 flex items-center justify-center mx-auto mb-2">
+                        <CheckCircle2 className="w-5 h-5 text-energy-high" />
+                      </div>
+                      <div className="text-2xl font-bold text-foreground">{googleFitSummary.readinessScore}%</div>
+                      <div className="text-xs text-muted-foreground">Readiness</div>
+                    </div>
+                  </div>
+                  
+                  <p className="text-sm text-muted-foreground">
+                    Analyzed <strong>{googleFitSummary.daysOfData} days</strong> of health data. 
+                    Your readiness score is now personalized based on your actual metrics.
+                  </p>
+                  
+                  <div className="mt-4">
+                    <label className="cursor-pointer">
+                      <input 
+                        type="file" 
+                        accept=".zip,.json,.csv"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) handleFileUpload('google-fit', file);
+                        }}
+                      />
+                      <Button variant="outline" size="sm" disabled={isUploading}>
+                        {isUploading ? (
+                          <>
+                            <RefreshCw className="w-4 h-4 animate-spin" />
+                            Processing...
+                          </>
+                        ) : (
+                          <>
+                            <RefreshCw className="w-4 h-4" />
+                            Update Data
+                          </>
+                        )}
+                      </Button>
+                    </label>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="bg-muted/50 rounded-xl p-4 mb-4">
+                    <h4 className="font-medium text-sm mb-3 flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-primary" />
+                      How to export your Google Fit data:
+                    </h4>
+                    <ol className="text-sm text-muted-foreground space-y-2 list-decimal list-inside">
+                      <li>Visit <a href="https://takeout.google.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Google Takeout</a></li>
+                      <li>Deselect all, then select only "Fit"</li>
+                      <li>Click "Next step" and create export</li>
+                      <li>Download the zip file when ready</li>
+                      <li>Upload the zip file below</li>
+                    </ol>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <label className="cursor-pointer">
+                      <input 
+                        type="file" 
+                        accept=".zip,.json,.csv"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) handleFileUpload('google-fit', file);
+                        }}
+                      />
+                      <Button variant="default" disabled={isUploading}>
+                        {isUploading ? (
+                          <>
+                            <RefreshCw className="w-4 h-4 animate-spin" />
+                            Processing...
+                          </>
+                        ) : (
+                          <>
+                            <Upload className="w-4 h-4" />
+                            Upload Google Fit Export
+                          </>
+                        )}
+                      </Button>
+                    </label>
+                    <a 
+                      href="https://takeout.google.com" 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                    >
+                      <Button variant="outline">
+                        Open Google Takeout
+                        <ExternalLink className="w-4 h-4" />
+                      </Button>
+                    </a>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>
