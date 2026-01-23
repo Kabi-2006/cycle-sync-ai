@@ -11,6 +11,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ArrowRight, ArrowLeft, Upload, Sparkles } from 'lucide-react';
+import { useProfile } from '@/hooks/useProfile';
+import { useToast } from '@/hooks/use-toast';
 
 type Step = 1 | 2 | 3 | 4;
 
@@ -24,14 +26,36 @@ export default function Onboarding() {
     workingHours: '9-17',
   });
   const navigate = useNavigate();
+  const { updateProfile, isSaving } = useProfile();
+  const { toast } = useToast();
   
   const updateForm = (key: string, value: string) => {
     setFormData(prev => ({ ...prev, [key]: value }));
   };
   
-  const nextStep = () => {
-    if (step < 4) setStep((step + 1) as Step);
-    else navigate('/dashboard');
+  const nextStep = async () => {
+    if (step < 4) {
+      setStep((step + 1) as Step);
+      return;
+    }
+
+    // Persist onboarding details into the user's profile.
+    try {
+      await updateProfile({
+        name: formData.name.trim() || null,
+        cycle_length: Number(formData.cycleLength),
+        last_period_start: formData.lastPeriodDate || null,
+        work_style: formData.workStyle || null,
+        preferred_hours: formData.workingHours || null,
+      });
+      navigate('/dashboard');
+    } catch (e: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Could not save',
+        description: e?.message ?? 'Please try again.',
+      });
+    }
   };
   
   const prevStep = () => {
@@ -221,7 +245,7 @@ export default function Onboarding() {
               variant="hero" 
               onClick={nextStep} 
               className="flex-1"
-              disabled={step === 1 && !formData.name.trim()}
+              disabled={(step === 1 && !formData.name.trim()) || isSaving}
             >
               {step === 4 ? (
                 <>

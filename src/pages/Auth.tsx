@@ -1,33 +1,38 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, ArrowLeft, Mail, Lock, Eye, EyeOff, Loader2, CheckCircle } from 'lucide-react';
+import { Moon, ArrowLeft, Mail, Lock, Eye, EyeOff, Loader2, CheckCircle, User } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { z } from 'zod';
 
 const emailSchema = z.string().email('Please enter a valid email address');
 const passwordSchema = z.string().min(6, 'Password must be at least 6 characters');
+const nameSchema = z.string().min(2, 'Name must be at least 2 characters');
 
 type AuthMode = 'login' | 'signup' | 'forgot-password' | 'reset-sent' | 'update-password';
 
 export default function Auth() {
   const [searchParams] = useSearchParams();
   const modeParam = searchParams.get('mode');
-  
-  const [mode, setMode] = useState<AuthMode>(
-    modeParam === 'forgot-password' ? 'forgot-password' : 
-    modeParam === 'signup' ? 'signup' : 
-    modeParam === 'update-password' ? 'update-password' : 'login'
-  );
+
+  const initialMode = useMemo<AuthMode>(() => {
+    if (modeParam === 'forgot-password') return 'forgot-password';
+    if (modeParam === 'signup') return 'signup';
+    if (modeParam === 'update-password') return 'update-password';
+    return 'login';
+  }, [modeParam]);
+
+  const [mode, setMode] = useState<AuthMode>(initialMode);
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [errors, setErrors] = useState<{ email?: string; password?: string; confirmPassword?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; email?: string; password?: string; confirmPassword?: string }>({});
   
   const { signIn, signUp, resetPassword, updatePassword, user, loading } = useAuth();
   const navigate = useNavigate();
@@ -40,8 +45,20 @@ export default function Auth() {
     }
   }, [user, loading, navigate, mode]);
 
+  useEffect(() => {
+    // Keep mode in sync with URL (helps forgot/update-password deep links).
+    setMode(initialMode);
+  }, [initialMode]);
+
   const validateForm = () => {
-    const newErrors: { email?: string; password?: string; confirmPassword?: string } = {};
+    const newErrors: { name?: string; email?: string; password?: string; confirmPassword?: string } = {};
+
+    if (mode === 'signup') {
+      const nameResult = nameSchema.safeParse(name.trim());
+      if (!nameResult.success) {
+        newErrors.name = nameResult.error.errors[0].message;
+      }
+    }
     
     if (mode !== 'update-password') {
       const emailResult = emailSchema.safeParse(email);
@@ -97,7 +114,7 @@ export default function Auth() {
           navigate('/dashboard');
         }
       } else if (mode === 'signup') {
-        const { error } = await signUp(email, password);
+        const { error } = await signUp(email, password, name);
         if (error) {
           if (error.message.includes('already registered')) {
             toast({
@@ -223,6 +240,27 @@ export default function Auth() {
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-5">
+                {/* Name (signup only) */}
+                {mode === 'signup' && (
+                  <div className="space-y-2">
+                    <Label htmlFor="name">Name</Label>
+                    <div className="relative">
+                      <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                      <Input
+                        id="name"
+                        type="text"
+                        placeholder="Your name"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        className={`pl-10 ${errors.name ? 'border-destructive' : ''}`}
+                      />
+                    </div>
+                    {errors.name && (
+                      <p className="text-sm text-destructive">{errors.name}</p>
+                    )}
+                  </div>
+                )}
+
                 {/* Email (not shown for update-password) */}
                 {mode !== 'update-password' && (
                   <div className="space-y-2">
