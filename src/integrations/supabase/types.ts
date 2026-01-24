@@ -14,6 +14,48 @@ export type Database = {
   }
   public: {
     Tables: {
+      health_data: {
+        Row: {
+          avg_heart_rate: number | null
+          avg_sleep: number | null
+          avg_steps: number | null
+          created_at: string
+          days_of_data: number | null
+          id: string
+          raw_data: Json | null
+          readiness_score: number | null
+          source: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          avg_heart_rate?: number | null
+          avg_sleep?: number | null
+          avg_steps?: number | null
+          created_at?: string
+          days_of_data?: number | null
+          id?: string
+          raw_data?: Json | null
+          readiness_score?: number | null
+          source?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          avg_heart_rate?: number | null
+          avg_sleep?: number | null
+          avg_steps?: number | null
+          created_at?: string
+          days_of_data?: number | null
+          id?: string
+          raw_data?: Json | null
+          readiness_score?: number | null
+          source?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string

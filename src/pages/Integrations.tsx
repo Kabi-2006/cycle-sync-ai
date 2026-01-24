@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Layout } from '@/components/Layout';
 import { Button } from '@/components/ui/button';
 import { 
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { parseGoogleFitExport, ParsedHealthSummary } from '@/lib/googleFitParser';
+import { useHealthData } from '@/hooks/useHealthData';
 
 interface Integration {
   id: string;
@@ -79,16 +80,43 @@ export default function Integrations() {
   const [integrations, setIntegrations] = useState<Integration[]>(initialIntegrations);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
-  const [googleFitSummary, setGoogleFitSummary] = useState<ParsedHealthSummary | null>(null);
   const { toast } = useToast();
+  
+  // Use the health data hook for persistence
+  const { healthData, saveHealthData, deleteHealthData, isLoading } = useHealthData('google_fit');
+  
+  // Derive the summary from persisted data
+  const googleFitSummary: ParsedHealthSummary | null = healthData ? {
+    avgSleep: Number(healthData.avg_sleep) || 0,
+    avgSteps: healthData.avg_steps || 0,
+    avgHeartRate: healthData.avg_heart_rate || 0,
+    daysOfData: healthData.days_of_data || 0,
+    readinessScore: healthData.readiness_score || 0,
+  } : null;
+
+  // Update integrations state based on persisted data
+  useEffect(() => {
+    if (healthData) {
+      setIntegrations(prev => prev.map(int => 
+        int.id === 'google-fit' 
+          ? { ...int, connected: true } 
+          : int
+      ));
+    }
+  }, [healthData]);
 
   const handleFileUpload = async (integrationId: string, file: File) => {
     setIsUploading(true);
     
     try {
       if (integrationId === 'google-fit') {
-        const { summary } = await parseGoogleFitExport(file);
-        setGoogleFitSummary(summary);
+        const { data, summary } = await parseGoogleFitExport(file);
+        
+        // Save to database
+        await saveHealthData({
+          ...summary,
+          rawData: data,
+        });
         
         setIntegrations(prev => prev.map(int => 
           int.id === integrationId 
@@ -125,19 +153,27 @@ export default function Integrations() {
     }
   };
 
-  const handleDisconnect = (integrationId: string) => {
-    setIntegrations(prev => prev.map(int => 
-      int.id === integrationId ? { ...int, connected: false, healthSummary: undefined } : int
-    ));
-    
-    if (integrationId === 'google-fit') {
-      setGoogleFitSummary(null);
+  const handleDisconnect = async (integrationId: string) => {
+    try {
+      if (integrationId === 'google-fit') {
+        await deleteHealthData();
+      }
+      
+      setIntegrations(prev => prev.map(int => 
+        int.id === integrationId ? { ...int, connected: false, healthSummary: undefined } : int
+      ));
+      
+      toast({
+        title: 'Disconnected',
+        description: 'Integration data has been removed.',
+      });
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Failed to disconnect. Please try again.',
+      });
     }
-    
-    toast({
-      title: 'Disconnected',
-      description: 'Integration data has been removed.',
-    });
   };
 
   return (

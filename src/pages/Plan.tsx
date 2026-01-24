@@ -1,58 +1,103 @@
 import { useState, useMemo } from 'react';
 import { Layout } from '@/components/Layout';
-import { PhaseIndicator } from '@/components/PhaseIndicator';
-import { EnergyMeter } from '@/components/EnergyMeter';
 import { ReadinessScore } from '@/components/ReadinessScore';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { getCycleInfo, getReadinessScore, PHASE_INFO } from '@/lib/cycleUtils';
-import { Sparkles, Clock, CheckCircle2, AlertTriangle, Droplets, Loader2 } from 'lucide-react';
+import { Sparkles, Clock, CheckCircle2, AlertTriangle, Droplets, Loader2, Activity, Link } from 'lucide-react';
+import { useProfile } from '@/hooks/useProfile';
+import { useHealthData } from '@/hooks/useHealthData';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
+import { Link as RouterLink } from 'react-router-dom';
 
-const DEMO_USER = {
-  lastPeriodStart: new Date('2026-01-10'),
-  cycleLength: 28,
-};
+interface PlanBlock {
+  time: string;
+  task: string;
+  type: string;
+  duration: string;
+  note: string;
+}
 
-const SAMPLE_PLAN = {
-  summary: "Today is a moderate energy day in your Luteal phase. Focus on completing detail-oriented tasks and avoid starting new projects. Schedule your most challenging work for late morning when focus peaks.",
-  blocks: [
-    { time: '9:00 AM', task: 'Reply to client emails', type: 'admin', duration: '45 min', note: 'Start with lighter admin work to ease into the day' },
-    { time: '10:00 AM', task: 'Review Q1 marketing strategy', type: 'deep-work', duration: '90 min', note: 'Your focus is highest mid-morning' },
-    { time: '11:30 AM', task: 'Short break - hydration & stretch', type: 'health', duration: '10 min', note: 'Essential for maintaining focus' },
-    { time: '12:00 PM', task: 'Lunch break', type: 'health', duration: '60 min', note: 'Don\'t skip meals during luteal phase' },
-    { time: '1:00 PM', task: 'Team standup meeting', type: 'meeting', duration: '30 min', note: 'Good timing for collaborative work' },
-    { time: '2:00 PM', task: 'Expense report', type: 'admin', duration: '30 min', note: 'Detail work suits your current phase' },
-    { time: '3:00 PM', task: 'Walk break', type: 'health', duration: '15 min', note: 'Combat afternoon energy dip' },
-    { time: '3:30 PM', task: 'Prepare presentation slides', type: 'deep-work', duration: '60 min', note: 'Focus on execution, not new ideas' },
-  ],
-  warnings: [
-    'Energy typically dips after 4 PM during luteal phase - avoid scheduling demanding work',
-    'You may feel more irritable today - build in extra buffer time between tasks',
-  ],
-  wellbeing: [
-    '💧 Stay hydrated - aim for 8 glasses of water',
-    '🍫 You may crave sweets - keep healthy snacks nearby',
-    '🧘 Evening yoga or gentle stretching recommended',
-    '😴 Prioritize 8 hours of sleep tonight',
-  ],
-};
+interface GeneratedPlan {
+  summary: string;
+  blocks: PlanBlock[];
+  warnings: string[];
+  wellbeing: string[];
+}
 
 export default function Plan() {
   const [isGenerating, setIsGenerating] = useState(false);
-  const [plan, setPlan] = useState<typeof SAMPLE_PLAN | null>(null);
+  const [plan, setPlan] = useState<GeneratedPlan | null>(null);
   const [constraints, setConstraints] = useState('');
+  const { toast } = useToast();
   
-  const cycleInfo = useMemo(() => getCycleInfo(DEMO_USER.lastPeriodStart, DEMO_USER.cycleLength), []);
+  const { profile, isLoading: profileLoading } = useProfile();
+  const { healthData, isLoading: healthLoading } = useHealthData('google_fit');
+  
+  // Use profile data with fallbacks
+  const lastPeriodStart = profile?.last_period_start 
+    ? new Date(profile.last_period_start) 
+    : new Date(Date.now() - 14 * 24 * 60 * 60 * 1000); // Default to 14 days ago
+  const cycleLength = profile?.cycle_length || 28;
+  const userName = profile?.name || undefined;
+  
+  const cycleInfo = useMemo(() => getCycleInfo(lastPeriodStart, cycleLength), [lastPeriodStart, cycleLength]);
   const readinessScore = useMemo(() => getReadinessScore(cycleInfo.energyLevel, cycleInfo.focusLevel), [cycleInfo]);
   const phaseInfo = PHASE_INFO[cycleInfo.phase];
   
-  const handleGenerate = () => {
+  // Check if health data is connected
+  const hasHealthData = !!healthData;
+  
+  const handleGenerate = async () => {
     setIsGenerating(true);
-    // Simulate AI generation
-    setTimeout(() => {
-      setPlan(SAMPLE_PLAN);
+    
+    try {
+      const requestBody = {
+        cyclePhase: cycleInfo.phase,
+        cycleDay: cycleInfo.cycleDay,
+        energyLevel: cycleInfo.energyLevel,
+        focusLevel: cycleInfo.focusLevel,
+        readinessScore,
+        recommendedWorkload: cycleInfo.recommendedWorkload,
+        constraints: constraints || undefined,
+        userName,
+        healthData: healthData ? {
+          avgSleep: Number(healthData.avg_sleep) || 7,
+          avgSteps: healthData.avg_steps || 6000,
+          avgHeartRate: healthData.avg_heart_rate || 70,
+          daysOfData: healthData.days_of_data || 0,
+        } : undefined,
+      };
+      
+      const { data, error } = await supabase.functions.invoke('generate-plan', {
+        body: requestBody,
+      });
+      
+      if (error) throw error;
+      
+      if (data.error) {
+        throw new Error(data.error);
+      }
+      
+      setPlan(data as GeneratedPlan);
+      
+      toast({
+        title: 'Plan generated!',
+        description: hasHealthData 
+          ? 'Your plan is personalized using your health data.'
+          : 'Connect Google Fit for more personalized plans.',
+      });
+    } catch (error) {
+      console.error('Failed to generate plan:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Generation failed',
+        description: error instanceof Error ? error.message : 'Failed to generate your plan. Please try again.',
+      });
+    } finally {
       setIsGenerating(false);
-    }, 2000);
+    }
   };
   
   const getTypeColor = (type: string) => {
@@ -61,9 +106,20 @@ export default function Plan() {
       case 'admin': return 'bg-muted text-muted-foreground border-border';
       case 'meeting': return 'bg-phase-ovulation/20 text-phase-ovulation border-phase-ovulation/30';
       case 'health': return 'bg-phase-follicular/20 text-phase-follicular border-phase-follicular/30';
+      case 'creative': return 'bg-primary/20 text-primary border-primary/30';
       default: return 'bg-muted text-muted-foreground';
     }
   };
+  
+  if (profileLoading || healthLoading) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
+      </Layout>
+    );
+  }
   
   return (
     <Layout>
@@ -75,6 +131,39 @@ export default function Plan() {
             Generate a cycle-optimized daily schedule
           </p>
         </div>
+        
+        {/* Health Data Status */}
+        {!hasHealthData && (
+          <div className="bg-primary/5 border border-primary/20 rounded-2xl p-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Activity className="w-5 h-5 text-primary" />
+              <div>
+                <p className="font-medium text-sm">Connect Google Fit for personalized plans</p>
+                <p className="text-xs text-muted-foreground">
+                  Upload your health data to get plans tailored to your sleep, activity, and heart rate patterns.
+                </p>
+              </div>
+            </div>
+            <RouterLink to="/integrations">
+              <Button variant="outline" size="sm">
+                <Link className="w-4 h-4" />
+                Connect
+              </Button>
+            </RouterLink>
+          </div>
+        )}
+        
+        {hasHealthData && (
+          <div className="bg-energy-high/10 border border-energy-high/20 rounded-2xl p-4 flex items-center gap-3">
+            <CheckCircle2 className="w-5 h-5 text-energy-high" />
+            <div>
+              <p className="font-medium text-sm text-energy-high">Health data connected</p>
+              <p className="text-xs text-muted-foreground">
+                Using {healthData.days_of_data} days of data • Avg sleep: {Number(healthData.avg_sleep).toFixed(1)}h • Avg steps: {healthData.avg_steps?.toLocaleString()}
+              </p>
+            </div>
+          </div>
+        )}
         
         {/* Current state */}
         <div className="grid md:grid-cols-3 gap-4">
@@ -126,7 +215,7 @@ export default function Plan() {
               {isGenerating ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Generating your plan...
+                  Generating your personalized plan...
                 </>
               ) : (
                 <>
@@ -167,7 +256,7 @@ export default function Plan() {
                       {block.time}
                     </div>
                     <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-1">
+                      <div className="flex items-center gap-3 mb-1 flex-wrap">
                         <span className="font-medium">{block.task}</span>
                         <span className={`text-xs px-2 py-0.5 rounded-full border ${getTypeColor(block.type)}`}>
                           {block.type}
