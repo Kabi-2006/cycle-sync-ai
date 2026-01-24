@@ -53,15 +53,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
     });
 
-    if (!error && data.user) {
-      // Create/update profile record (RLS requires auth.uid() = user_id).
-      // If a profile was created elsewhere, this upsert will just update the name.
-      await supabase
-        .from('profiles')
-        .upsert({
-          user_id: data.user.id,
-          name: name?.trim() || null,
-        });
+    // Only write to the database when we have an authenticated session.
+    // If email confirmation is required, `data.session` will be null and any write
+    // would fail RLS for anonymous users.
+    if (!error && data.session?.user) {
+      await supabase.from('profiles').upsert({
+        user_id: data.session.user.id,
+        name: name?.trim() || null,
+      });
     }
 
     return { error };
