@@ -12,11 +12,14 @@ import {
   RefreshCw,
   Moon,
   Footprints,
-  Heart
+  Heart,
+  LogIn
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { parseGoogleFitExport, ParsedHealthSummary } from '@/lib/googleFitParser';
 import { useHealthData } from '@/hooks/useHealthData';
+import { useAuth } from '@/contexts/AuthContext';
+import { useNavigate } from 'react-router-dom';
 
 interface Integration {
   id: string;
@@ -81,6 +84,8 @@ export default function Integrations() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const { toast } = useToast();
+  const { user, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
   
   // Use the health data hook for persistence
   const { healthData, saveHealthData, deleteHealthData, isLoading } = useHealthData('google_fit');
@@ -106,17 +111,33 @@ export default function Integrations() {
   }, [healthData]);
 
   const handleFileUpload = async (integrationId: string, file: File) => {
+    // Check authentication first
+    if (!user) {
+      toast({
+        variant: 'destructive',
+        title: 'Authentication required',
+        description: 'Please sign in to upload health data.',
+      });
+      navigate('/auth');
+      return;
+    }
+
     setIsUploading(true);
+    console.log('[Integrations] Starting file upload for:', integrationId, 'file:', file.name);
     
     try {
       if (integrationId === 'google-fit') {
+        console.log('[Integrations] Parsing Google Fit export...');
         const { data, summary } = await parseGoogleFitExport(file);
+        console.log('[Integrations] Parsed summary:', summary);
         
         // Save to database
+        console.log('[Integrations] Saving to database for user:', user.id);
         await saveHealthData({
           ...summary,
           rawData: data,
         });
+        console.log('[Integrations] Save successful!');
         
         setIntegrations(prev => prev.map(int => 
           int.id === integrationId 
@@ -142,6 +163,7 @@ export default function Integrations() {
         });
       }
     } catch (error) {
+      console.error('[Integrations] Upload error:', error);
       toast({
         variant: 'destructive',
         title: 'Import failed',
