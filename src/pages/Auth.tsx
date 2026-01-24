@@ -4,7 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, ArrowLeft, Mail, Lock, Eye, EyeOff, Loader2, CheckCircle, User, AlertCircle, RefreshCw } from 'lucide-react';
+import { Moon, ArrowLeft, Mail, Lock, Eye, EyeOff, Loader2, CheckCircle, User, AlertCircle, RefreshCw, KeyRound, XCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { z } from 'zod';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -14,7 +14,7 @@ const emailSchema = z.string().email('Please enter a valid email address');
 const passwordSchema = z.string().min(6, 'Password must be at least 6 characters');
 const nameSchema = z.string().min(2, 'Name must be at least 2 characters');
 
-type AuthMode = 'login' | 'signup' | 'forgot-password' | 'reset-sent' | 'update-password' | 'verify-email';
+type AuthMode = 'login' | 'signup' | 'forgot-password' | 'reset-sent' | 'update-password' | 'verify-email' | 'reset-password-landing' | 'link-error';
 
 export default function Auth() {
   const [searchParams] = useSearchParams();
@@ -36,6 +36,8 @@ export default function Auth() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isResending, setIsResending] = useState(false);
+  const [isProcessingLink, setIsProcessingLink] = useState(false);
+  const [linkError, setLinkError] = useState<{ title: string; description: string } | null>(null);
   const [errors, setErrors] = useState<{ name?: string; email?: string; password?: string; confirmPassword?: string }>({});
   
   const { signIn, signUp, resetPassword, updatePassword, resendVerificationEmail, user, loading, isEmailVerified } = useAuth();
@@ -51,7 +53,11 @@ export default function Auth() {
     const hash = url.hash || '';
     const isRecovery = hash.includes('type=recovery') || url.searchParams.get('type') === 'recovery';
 
-    if (isRecovery) {
+    // Show dedicated landing screen while processing recovery links
+    if (isRecovery && code) {
+      setMode('reset-password-landing');
+      setIsProcessingLink(true);
+    } else if (isRecovery) {
       setMode('update-password');
     }
 
@@ -59,26 +65,45 @@ export default function Auth() {
 
     let cancelled = false;
     (async () => {
+      setIsProcessingLink(true);
       const { error } = await supabase.auth.exchangeCodeForSession(code);
       if (cancelled) return;
+      setIsProcessingLink(false);
 
       if (error) {
-        toast({
-          variant: 'destructive',
-          title: 'Link expired or invalid',
-          description: error.message,
-        });
+        // Parse common error types for clearer messages
+        let errorTitle = 'Link expired or invalid';
+        let errorDescription = error.message;
+        
+        if (error.message.includes('expired') || error.message.includes('invalid')) {
+          errorTitle = 'Reset link expired';
+          errorDescription = 'This password reset link has expired or has already been used. Please request a new one.';
+        } else if (error.message.includes('already been used') || error.message.includes('consumed')) {
+          errorTitle = 'Link already used';
+          errorDescription = 'This reset link has already been used. Each link can only be used once.';
+        } else if (error.message.includes('not found')) {
+          errorTitle = 'Invalid link';
+          errorDescription = 'This reset link is invalid or malformed. Please request a new one.';
+        }
+        
+        setLinkError({ title: errorTitle, description: errorDescription });
+        setMode('link-error');
         return;
       }
 
       // Remove the one-time code from the URL to avoid reprocessing.
       const nextUrl = new URL(window.location.href);
       nextUrl.searchParams.delete('code');
+      nextUrl.searchParams.delete('type');
       window.history.replaceState({}, '', nextUrl.toString());
 
-      // If this was a recovery link, ensure we stay in update-password mode.
+      // If this was a recovery link, transition to password update form
       if (isRecovery) {
         setMode('update-password');
+        toast({
+          title: 'Link verified!',
+          description: 'You can now set your new password.',
+        });
       }
     })();
 
@@ -261,6 +286,8 @@ export default function Auth() {
               {mode === 'reset-sent' && 'Check your email'}
               {mode === 'update-password' && 'Set new password'}
               {mode === 'verify-email' && 'Verify your email'}
+              {mode === 'reset-password-landing' && 'Resetting your password'}
+              {mode === 'link-error' && 'Something went wrong'}
             </h1>
             <p className="text-muted-foreground text-sm mt-1">
               {mode === 'login' && 'Sign in to continue your journey'}
@@ -269,6 +296,8 @@ export default function Auth() {
               {mode === 'reset-sent' && 'Click the link in your email to reset your password'}
               {mode === 'update-password' && 'Enter your new password below'}
               {mode === 'verify-email' && 'We sent you a verification link'}
+              {mode === 'reset-password-landing' && 'Please wait while we verify your link'}
+              {mode === 'link-error' && 'We couldn\'t process your request'}
             </p>
           </div>
 
@@ -302,7 +331,59 @@ export default function Auth() {
 
           {/* Form */}
           <div className="bg-card rounded-3xl shadow-card p-6 md:p-8">
-            {mode === 'verify-email' ? (
+            {/* Reset Password Landing - Processing Link */}
+            {mode === 'reset-password-landing' ? (
+              <div className="text-center py-8">
+                <div className="w-20 h-20 rounded-full bg-primary/20 flex items-center justify-center mx-auto mb-6">
+                  {isProcessingLink ? (
+                    <Loader2 className="w-10 h-10 text-primary animate-spin" />
+                  ) : (
+                    <KeyRound className="w-10 h-10 text-primary" />
+                  )}
+                </div>
+                <h3 className="font-semibold text-lg mb-2">Verifying your reset link</h3>
+                <p className="text-sm text-muted-foreground mb-6">
+                  Please wait while we verify your password reset link...
+                </p>
+                <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>This should only take a moment</span>
+                </div>
+              </div>
+            ) : mode === 'link-error' ? (
+              /* Link Error Screen */
+              <div className="text-center py-6">
+                <div className="w-20 h-20 rounded-full bg-destructive/20 flex items-center justify-center mx-auto mb-6">
+                  <XCircle className="w-10 h-10 text-destructive" />
+                </div>
+                <h3 className="font-semibold text-lg mb-2">{linkError?.title || 'Link Error'}</h3>
+                <p className="text-sm text-muted-foreground mb-6">
+                  {linkError?.description || 'There was a problem with your reset link.'}
+                </p>
+                <div className="space-y-3">
+                  <Button
+                    onClick={() => {
+                      setLinkError(null);
+                      setMode('forgot-password');
+                    }}
+                    className="w-full"
+                  >
+                    <Mail className="w-4 h-4 mr-2" />
+                    Request New Reset Link
+                  </Button>
+                  <Button 
+                    variant="ghost" 
+                    onClick={() => {
+                      setLinkError(null);
+                      setMode('login');
+                    }}
+                    className="w-full"
+                  >
+                    Back to Login
+                  </Button>
+                </div>
+              </div>
+            ) : mode === 'verify-email' ? (
               <div className="text-center py-4">
                 <div className="w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center mx-auto mb-4">
                   <Mail className="w-8 h-8 text-primary" />
@@ -492,7 +573,7 @@ export default function Auth() {
             )}
 
             {/* Toggle mode */}
-            {mode !== 'reset-sent' && mode !== 'verify-email' && (
+            {mode !== 'reset-sent' && mode !== 'verify-email' && mode !== 'reset-password-landing' && mode !== 'link-error' && (
               <div className="mt-6 text-center text-sm">
                 {mode === 'login' && (
                   <p className="text-muted-foreground">
