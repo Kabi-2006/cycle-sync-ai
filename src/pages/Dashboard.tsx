@@ -9,13 +9,7 @@ import { Button } from '@/components/ui/button';
 import { getCycleInfo, getReadinessScore, PHASE_INFO } from '@/lib/cycleUtils';
 import { Sparkles, Plus, TrendingUp, Coffee, Moon } from 'lucide-react';
 import { Link } from 'react-router-dom';
-
-// Demo data - in production this would come from the database
-const DEMO_USER = {
-  name: 'Sarah',
-  lastPeriodStart: new Date('2026-01-10'),
-  cycleLength: 28,
-};
+import { useProfile } from '@/hooks/useProfile';
 
 const DEMO_TASKS: Task[] = [
   { id: '1', title: 'Review Q1 marketing strategy', type: 'deep-work', estimateMinutes: 90, priority: 'high', status: 'todo' },
@@ -24,10 +18,26 @@ const DEMO_TASKS: Task[] = [
   { id: '4', title: '10-min walk break', type: 'health', estimateMinutes: 10, priority: 'low', status: 'done' },
 ];
 
+// Get time-based greeting
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
 export default function Dashboard() {
   const [tasks, setTasks] = useState<Task[]>(DEMO_TASKS);
+  const { profile, isLoading } = useProfile();
   
-  const cycleInfo = useMemo(() => getCycleInfo(DEMO_USER.lastPeriodStart, DEMO_USER.cycleLength), []);
+  // Use profile data or fallback to defaults
+  const lastPeriodStart = profile?.last_period_start 
+    ? new Date(profile.last_period_start) 
+    : new Date('2026-01-10');
+  const cycleLength = profile?.cycle_length ?? 28;
+  const userName = profile?.name || 'there';
+  
+  const cycleInfo = useMemo(() => getCycleInfo(lastPeriodStart, cycleLength), [lastPeriodStart, cycleLength]);
   const readinessScore = useMemo(() => getReadinessScore(cycleInfo.energyLevel, cycleInfo.focusLevel), [cycleInfo]);
   const phaseInfo = PHASE_INFO[cycleInfo.phase];
   
@@ -45,6 +55,16 @@ export default function Dashboard() {
   const handleStatusChange = (taskId: string, status: Task['status']) => {
     setTasks(prev => prev.map(t => t.id === taskId ? { ...t, status } : t));
   };
+
+  if (isLoading) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+        </div>
+      </Layout>
+    );
+  }
   
   return (
     <Layout>
@@ -53,7 +73,7 @@ export default function Dashboard() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="font-display text-2xl md:text-3xl font-bold">
-              Good morning, {DEMO_USER.name} 👋
+              {getGreeting()}, {userName} 👋
             </h1>
             <p className="text-muted-foreground mt-1">
               Here's your cycle-optimized day at a glance
@@ -78,7 +98,7 @@ export default function Dashboard() {
               </div>
               <div className="text-right">
                 <p className="text-3xl font-display font-bold">Day {cycleInfo.cycleDay}</p>
-                <p className="text-sm text-muted-foreground">of {DEMO_USER.cycleLength}</p>
+                <p className="text-sm text-muted-foreground">of {cycleLength}</p>
               </div>
             </div>
             <p className="text-sm text-muted-foreground mt-4">
@@ -193,8 +213,8 @@ export default function Dashboard() {
           {/* Calendar */}
           <div>
             <CycleCalendar 
-              lastPeriodStart={DEMO_USER.lastPeriodStart}
-              cycleLength={DEMO_USER.cycleLength}
+              lastPeriodStart={lastPeriodStart}
+              cycleLength={cycleLength}
             />
           </div>
         </div>
