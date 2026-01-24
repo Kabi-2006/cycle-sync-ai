@@ -8,6 +8,7 @@ import { Moon, ArrowLeft, Mail, Lock, Eye, EyeOff, Loader2, CheckCircle, User, A
 import { useToast } from '@/hooks/use-toast';
 import { z } from 'zod';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { supabase } from '@/integrations/supabase/client';
 
 const emailSchema = z.string().email('Please enter a valid email address');
 const passwordSchema = z.string().min(6, 'Password must be at least 6 characters');
@@ -42,11 +43,62 @@ export default function Auth() {
   const { toast } = useToast();
 
   useEffect(() => {
-    // Don't redirect if user is updating password
-    if (!loading && user && mode !== 'update-password') {
-      navigate('/dashboard');
+    // Handle email links (verification + password recovery) across both styles:
+    // - PKCE: ?code=...
+    // - Implicit hash: #type=recovery ...
+    const url = new URL(window.location.href);
+    const code = url.searchParams.get('code');
+    const hash = url.hash || '';
+    const isRecovery = hash.includes('type=recovery') || url.searchParams.get('type') === 'recovery';
+
+    if (isRecovery) {
+      setMode('update-password');
     }
-  }, [user, loading, navigate, mode]);
+
+    if (!code) return;
+
+    let cancelled = false;
+    (async () => {
+      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      if (cancelled) return;
+
+      if (error) {
+        toast({
+          variant: 'destructive',
+          title: 'Link expired or invalid',
+          description: error.message,
+        });
+        return;
+      }
+
+      // Remove the one-time code from the URL to avoid reprocessing.
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.delete('code');
+      window.history.replaceState({}, '', nextUrl.toString());
+
+      // If this was a recovery link, ensure we stay in update-password mode.
+      if (isRecovery) {
+        setMode('update-password');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [toast]);
+
+  useEffect(() => {
+    if (loading || !user) return;
+
+    // Never redirect away while the user is completing email verification or password reset.
+    if (mode === 'update-password') return;
+    if (!isEmailVerified) {
+      setMode('verify-email');
+      return;
+    }
+
+    navigate('/dashboard');
+  }, [user, loading, navigate, mode, isEmailVerified]);
 
   useEffect(() => {
     // Keep mode in sync with URL (helps forgot/update-password deep links).
