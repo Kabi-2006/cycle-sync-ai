@@ -33,7 +33,7 @@ export default function Landing() {
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-phase-luteal flex items-center justify-center">
               <span className="text-xl">🌸</span>
             </div>
-            <span className="font-display text-xl font-semibold">CycleSync AI</span>
+            <span className="font-display text-xl font-semibold">MenoMate AI</span>
           </div>
           <div className="flex items-center gap-4">
             <Link to="/auth">
@@ -60,7 +60,7 @@ export default function Landing() {
             </h1>
             
             <p className="text-lg md:text-xl text-muted-foreground mb-8 max-w-2xl mx-auto animate-fade-in" style={{ animationDelay: '0.2s' }}>
-              CycleSync AI adapts your task scheduling to your biological cycle and energy patterns. 
+              MenoMate AI adapts your task scheduling to your biological cycle and energy patterns. 
               Get personalized daily plans that optimize productivity while honoring your natural rhythms.
             </p>
             
@@ -92,7 +92,7 @@ export default function Landing() {
               Productivity that flows with you
             </h2>
             <p className="text-muted-foreground max-w-2xl mx-auto">
-              Stop fighting your energy patterns. CycleSync learns your rhythm and schedules 
+              Stop fighting your energy patterns. MenoMate learns your rhythm and schedules 
               the right tasks at the right time.
             </p>
           </div>
@@ -145,7 +145,7 @@ export default function Landing() {
         <div className="container mx-auto px-4">
           <div className="text-center mb-16">
             <h2 className="font-display text-3xl md:text-4xl font-bold mb-4">
-              How CycleSync works
+              How MenoMate works
             </h2>
           </div>
           
@@ -284,13 +284,13 @@ export default function Landing() {
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-2">
               <span className="text-xl">🌸</span>
-              <span className="font-display font-semibold">CycleSync AI</span>
+              <span className="font-display font-semibold">MenoMate AI</span>
             </div>
             <p className="text-sm text-muted-foreground text-center">
               ⚠️ Wellness planning tool only. Not intended for medical diagnosis or advice.
             </p>
             <p className="text-sm text-muted-foreground">
-              © 2026 CycleSync AI
+              © 2026 MenoMate AI
             </p>
           </div>
         </div>
