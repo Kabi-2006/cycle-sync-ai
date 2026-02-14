@@ -201,7 +201,7 @@ export default function Settings() {
         <div className="bg-energy-low/10 border border-energy-low/20 rounded-2xl p-6">
           <h3 className="font-semibold mb-2">⚠️ Important Disclaimer</h3>
           <p className="text-sm text-muted-foreground">
-            CycleSync AI is a wellness planning tool designed to help you optimize productivity based on 
+            MenoMate AI is a wellness planning tool designed to help you optimize productivity based on 
             general cycle patterns. It is <strong>not</strong> intended to diagnose, treat, or provide medical 
             advice for any health condition including PMS, PMDD, or other menstrual disorders. 
             Always consult a healthcare professional for medical concerns.
