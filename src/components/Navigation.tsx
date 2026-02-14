@@ -48,7 +48,7 @@ export function Navigation() {
             <span className="text-xl">🌸</span>
           </div>
           <div>
-            <h1 className="font-display text-lg font-semibold">CycleSync</h1>
+            <h1 className="font-display text-lg font-semibold">MenoMate</h1>
             <span className="text-xs text-muted-foreground">AI Planner</span>
           </div>
         </Link>
