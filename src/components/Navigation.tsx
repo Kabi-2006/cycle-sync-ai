@@ -101,7 +101,7 @@ export function Navigation() {
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-phase-luteal flex items-center justify-center">
               <span className="text-lg">🌸</span>
             </div>
-            <span className="font-display font-semibold">CycleSync</span>
+            <span className="font-display font-semibold">MenoMate</span>
           </Link>
           <Button variant="ghost" size="icon" onClick={() => setMobileOpen(!mobileOpen)}>
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
