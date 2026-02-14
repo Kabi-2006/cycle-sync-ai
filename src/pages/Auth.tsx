@@ -276,7 +276,7 @@ export default function Auth() {
                 <Moon className="w-5 h-5 text-primary-foreground" />
               </div>
               <span className="font-display text-2xl font-bold bg-gradient-primary bg-clip-text text-transparent">
-                CycleSync AI
+                MenoMate AI
               </span>
             </div>
             <h1 className="font-display text-xl font-semibold">
@@ -625,7 +625,7 @@ export default function Auth() {
 
           {/* Disclaimer */}
           <p className="text-xs text-center text-muted-foreground mt-6 px-4">
-            By continuing, you agree to CycleSync AI's Terms of Service and acknowledge our Privacy Policy. 
+            By continuing, you agree to MenoMate AI's Terms of Service and acknowledge our Privacy Policy. 
             This is a wellness tool, not medical advice.
           </p>
         </div>
