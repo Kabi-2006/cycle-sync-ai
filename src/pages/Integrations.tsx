@@ -213,7 +213,7 @@ export default function Integrations() {
         <div className="bg-primary/5 border border-primary/20 rounded-2xl p-6">
           <h3 className="font-display text-lg font-semibold mb-2">Why connect health data?</h3>
           <p className="text-sm text-muted-foreground">
-            When you connect your wearable or health app, CycleSync can use your real sleep, activity, 
+            When you connect your wearable or health app, MenoMate can use your real sleep, activity, 
             and heart rate data to calculate a more accurate daily Readiness Score. Without integrations, 
             we estimate your energy based on typical cycle patterns.
           </p>
