@@ -70,7 +70,7 @@ export default function Onboarding() {
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-phase-luteal flex items-center justify-center">
             <span className="text-xl">🌸</span>
           </div>
-          <span className="font-display text-xl font-semibold">CycleSync AI</span>
+          <span className="font-display text-xl font-semibold">MenoMate AI</span>
         </div>
         <div className="text-sm text-muted-foreground">
           Step {step} of 4
