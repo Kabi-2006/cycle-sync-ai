@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
 
 export type Profile = {
   id: string;
@@ -14,22 +13,19 @@ export type Profile = {
   updated_at: string;
 };
 
-export function useProfile() {
-  const { user } = useAuth();
-  const queryClient = useQueryClient();
+const ANON_USER_ID = "anonymous";
 
-  const queryKey = ["profile", user?.id];
+export function useProfile() {
+  const queryClient = useQueryClient();
+  const queryKey = ["profile", ANON_USER_ID];
 
   const profileQuery = useQuery({
     queryKey,
-    enabled: !!user?.id,
     queryFn: async () => {
-      if (!user?.id) return null;
-
       const { data, error } = await supabase
         .from("profiles")
         .select("*")
-        .eq("user_id", user.id)
+        .eq("user_id", ANON_USER_ID)
         .maybeSingle();
 
       if (error) throw error;
@@ -39,13 +35,11 @@ export function useProfile() {
 
   const updateProfileMutation = useMutation({
     mutationFn: async (updates: Partial<Profile>) => {
-      if (!user?.id) throw new Error("Not authenticated");
-
       const { data, error } = await supabase
         .from("profiles")
         .upsert(
           {
-            user_id: user.id,
+            user_id: ANON_USER_ID,
             ...updates,
           },
           { onConflict: 'user_id' }
