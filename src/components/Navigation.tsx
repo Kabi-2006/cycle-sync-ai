@@ -7,14 +7,11 @@ import {
   Link as LinkIcon, 
   Settings,
   Menu,
-  X,
-  LogOut
+  X
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
-import { useAuth } from '@/contexts/AuthContext';
-import { useToast } from '@/hooks/use-toast';
 
 const navItems = [
   { path: '/dashboard', label: 'Dashboard', icon: Home },
@@ -28,16 +25,6 @@ const navItems = [
 export function Navigation() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { user, signOut } = useAuth();
-  const { toast } = useToast();
-  
-  const handleSignOut = async () => {
-    await signOut();
-    toast({
-      title: 'Signed out',
-      description: 'You have been successfully signed out.',
-    });
-  };
   
   return (
     <>
@@ -74,19 +61,7 @@ export function Navigation() {
           })}
         </div>
         
-        <div className="pt-4 border-t border-sidebar-border space-y-3">
-          {user && (
-            <div className="px-3 py-2">
-              <p className="text-xs text-muted-foreground truncate">{user.email}</p>
-              <button 
-                onClick={handleSignOut}
-                className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mt-2 transition-colors"
-              >
-                <LogOut className="w-4 h-4" />
-                Sign out
-              </button>
-            </div>
-          )}
+        <div className="pt-4 border-t border-sidebar-border">
           <div className="px-3 py-2 text-xs text-muted-foreground">
             <p>💡 Wellness planning tool</p>
             <p className="mt-1">Not medical advice</p>
@@ -129,18 +104,6 @@ export function Navigation() {
                 </Link>
               );
             })}
-            {user && (
-              <button 
-                onClick={() => {
-                  handleSignOut();
-                  setMobileOpen(false);
-                }}
-                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground w-full"
-              >
-                <LogOut className="w-5 h-5" />
-                Sign out
-              </button>
-            )}
           </div>
         )}
       </div>

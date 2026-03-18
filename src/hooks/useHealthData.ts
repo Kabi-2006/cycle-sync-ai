@@ -1,6 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
 import { ParsedHealthSummary } from "@/lib/googleFitParser";
 
 export interface HealthData {
@@ -17,37 +16,33 @@ export interface HealthData {
   updated_at: string;
 }
 
+const ANON_USER_ID = "anonymous";
+
 export function useHealthData(source: string = 'google_fit') {
-  const { user } = useAuth();
   const queryClient = useQueryClient();
 
   const { data: healthData, isLoading, error } = useQuery({
-    queryKey: ["health-data", user?.id, source],
+    queryKey: ["health-data", ANON_USER_ID, source],
     queryFn: async () => {
-      if (!user) return null;
-
       const { data, error } = await supabase
         .from("health_data")
         .select("*")
-        .eq("user_id", user.id)
+        .eq("user_id", ANON_USER_ID)
         .eq("source", source)
         .maybeSingle();
 
       if (error) throw error;
       return data as HealthData | null;
     },
-    enabled: !!user,
   });
 
   const saveHealthDataMutation = useMutation({
     mutationFn: async (summary: ParsedHealthSummary & { rawData?: any }) => {
-      if (!user) throw new Error("User not authenticated");
-
       const { data, error } = await supabase
         .from("health_data")
         .upsert(
           {
-            user_id: user.id,
+            user_id: ANON_USER_ID,
             source,
             avg_sleep: summary.avgSleep,
             avg_steps: summary.avgSteps,
@@ -65,24 +60,22 @@ export function useHealthData(source: string = 'google_fit') {
       return data as HealthData;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["health-data", user?.id, source] });
+      queryClient.invalidateQueries({ queryKey: ["health-data", ANON_USER_ID, source] });
     },
   });
 
   const deleteHealthDataMutation = useMutation({
     mutationFn: async () => {
-      if (!user) throw new Error("User not authenticated");
-
       const { error } = await supabase
         .from("health_data")
         .delete()
-        .eq("user_id", user.id)
+        .eq("user_id", ANON_USER_ID)
         .eq("source", source);
 
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["health-data", user?.id, source] });
+      queryClient.invalidateQueries({ queryKey: ["health-data", ANON_USER_ID, source] });
     },
   });
 
