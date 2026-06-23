@@ -1,17 +1,19 @@
-import { Link, useLocation } from 'react-router-dom';
-import { 
-  Home, 
-  CheckSquare, 
-  Sparkles, 
-  Calendar, 
-  Link as LinkIcon, 
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import {
+  Home,
+  CheckSquare,
+  Sparkles,
+  Calendar,
+  Link as LinkIcon,
   Settings,
   Menu,
-  X
+  X,
+  LogOut,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
 
 const navItems = [
   { path: '/dashboard', label: 'Dashboard', icon: Home },
@@ -24,7 +26,14 @@ const navItems = [
 
 export function Navigation() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user, signOut } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate('/', { replace: true });
+  };
   
   return (
     <>
@@ -61,7 +70,17 @@ export function Navigation() {
           })}
         </div>
         
-        <div className="pt-4 border-t border-sidebar-border">
+        <div className="pt-4 border-t border-sidebar-border space-y-2">
+          {user && (
+            <>
+              <div className="px-3 py-1 text-xs text-muted-foreground truncate" title={user.email ?? ''}>
+                {user.email}
+              </div>
+              <Button variant="ghost" size="sm" className="w-full justify-start gap-2" onClick={handleSignOut}>
+                <LogOut className="w-4 h-4" /> Sign out
+              </Button>
+            </>
+          )}
           <div className="px-3 py-2 text-xs text-muted-foreground">
             <p>💡 Wellness planning tool</p>
             <p className="mt-1">Not medical advice</p>

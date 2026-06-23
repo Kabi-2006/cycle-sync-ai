@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { ParsedHealthSummary } from "@/lib/googleFitParser";
+import { useAuth } from "@/contexts/AuthContext";
 
 export interface HealthData {
   id: string;
@@ -16,18 +17,20 @@ export interface HealthData {
   updated_at: string;
 }
 
-const ANON_USER_ID = "anonymous";
-
-export function useHealthData(source: string = 'google_fit') {
+export function useHealthData(source: string = "google_fit") {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const userId = user?.id;
+  const queryKey = ["health-data", userId, source];
 
   const { data: healthData, isLoading, error } = useQuery({
-    queryKey: ["health-data", ANON_USER_ID, source],
+    queryKey,
+    enabled: !!userId,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("health_data")
         .select("*")
-        .eq("user_id", ANON_USER_ID)
+        .eq("user_id", userId!)
         .eq("source", source)
         .maybeSingle();
 
@@ -38,11 +41,12 @@ export function useHealthData(source: string = 'google_fit') {
 
   const saveHealthDataMutation = useMutation({
     mutationFn: async (summary: ParsedHealthSummary & { rawData?: any }) => {
+      if (!userId) throw new Error("Not signed in");
       const { data, error } = await supabase
         .from("health_data")
         .upsert(
           {
-            user_id: ANON_USER_ID,
+            user_id: userId,
             source,
             avg_sleep: summary.avgSleep,
             avg_steps: summary.avgSteps,
@@ -51,7 +55,7 @@ export function useHealthData(source: string = 'google_fit') {
             readiness_score: summary.readinessScore,
             raw_data: summary.rawData || null,
           },
-          { onConflict: 'user_id,source' }
+          { onConflict: "user_id,source" }
         )
         .select("*")
         .single();
@@ -60,22 +64,23 @@ export function useHealthData(source: string = 'google_fit') {
       return data as HealthData;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["health-data", ANON_USER_ID, source] });
+      queryClient.invalidateQueries({ queryKey });
     },
   });
 
   const deleteHealthDataMutation = useMutation({
     mutationFn: async () => {
+      if (!userId) throw new Error("Not signed in");
       const { error } = await supabase
         .from("health_data")
         .delete()
-        .eq("user_id", ANON_USER_ID)
+        .eq("user_id", userId)
         .eq("source", source);
 
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["health-data", ANON_USER_ID, source] });
+      queryClient.invalidateQueries({ queryKey });
     },
   });
 
