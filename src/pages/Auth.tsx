@@ -129,7 +129,12 @@ export default function Auth() {
                   <Input id="signin-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1.5" />
                 </div>
                 <div>
-                  <Label htmlFor="signin-password">Password</Label>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="signin-password">Password</Label>
+                    <Link to="/forgot-password" className="text-xs text-primary hover:underline">
+                      Forgot password?
+                    </Link>
+                  </div>
                   <Input id="signin-password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1.5" />
                 </div>
                 <Button type="submit" variant="hero" className="w-full" disabled={busy}>
