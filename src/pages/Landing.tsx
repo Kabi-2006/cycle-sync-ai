@@ -28,8 +28,8 @@ export default function Landing() {
             </div>
             <span className="font-display text-xl font-semibold">MenoMate AI</span>
           </div>
-          <Link to="/dashboard">
-            <Button variant="hero">Go to Dashboard</Button>
+          <Link to="/auth">
+            <Button variant="hero">Sign in</Button>
           </Link>
         </header>
         
@@ -52,7 +52,7 @@ export default function Landing() {
             </p>
             
             <div className="flex flex-col sm:flex-row gap-4 justify-center animate-fade-in" style={{ animationDelay: '0.3s' }}>
-              <Link to="/dashboard">
+              <Link to="/auth">
                 <Button variant="hero" size="xl" className="w-full sm:w-auto">
                   Get Started
                   <ArrowRight className="w-5 h-5" />
@@ -168,7 +168,7 @@ export default function Landing() {
             <p className="text-muted-foreground mb-8">
               Join thousands of women who've transformed their productivity by honoring their natural rhythms.
             </p>
-            <Link to="/dashboard">
+            <Link to="/auth">
               <Button variant="hero" size="xl">
                 Get Started Free <ArrowRight className="w-5 h-5" />
               </Button>
