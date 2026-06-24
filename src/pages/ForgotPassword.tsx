@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -7,14 +7,24 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft } from "lucide-react";
 
+const RESEND_COOLDOWN_SECONDS = 60;
+
 export default function ForgotPassword() {
   const { toast } = useToast();
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setInterval(() => {
+      setCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cooldown]);
+
+  const sendResetEmail = async () => {
     setBusy(true);
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/reset-password`,
@@ -22,10 +32,22 @@ export default function ForgotPassword() {
     setBusy(false);
     if (error) {
       toast({ variant: "destructive", title: "Could not send", description: error.message });
-      return;
+      return false;
     }
     setSent(true);
+    setCooldown(RESEND_COOLDOWN_SECONDS);
     toast({ title: "Check your email", description: "Password reset link sent." });
+    return true;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await sendResetEmail();
+  };
+
+  const handleResend = async () => {
+    if (cooldown > 0) return;
+    await sendResetEmail();
   };
 
   return (
@@ -51,6 +73,14 @@ export default function ForgotPassword() {
                 If an account exists for <strong>{email}</strong>, a password reset link is on its way.
                 Check your inbox (and spam folder).
               </p>
+              <Button
+                variant="outline"
+                className="w-full"
+                disabled={busy || cooldown > 0}
+                onClick={handleResend}
+              >
+                {busy ? "Sending…" : cooldown > 0 ? `Resend email in ${cooldown}s` : "Resend reset email"}
+              </Button>
               <Link to="/auth">
                 <Button variant="outline" className="w-full">Back to sign in</Button>
               </Link>
