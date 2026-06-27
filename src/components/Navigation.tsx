@@ -53,7 +53,7 @@ export function Navigation() {
         
         <div className="flex-1 space-y-1">
           {navItems.map(item => {
-            const isActive = location.pathname === item.path;
+            const isActive = location.pathname === item.path || location.pathname.startsWith(item.path + '/');
             return (
               <Link
                 key={item.path}
@@ -107,7 +107,7 @@ export function Navigation() {
         {mobileOpen && (
           <div className="absolute top-full left-0 right-0 bg-background border-b border-border p-4 space-y-1 animate-fade-in">
             {navItems.map(item => {
-              const isActive = location.pathname === item.path;
+              const isActive = location.pathname === item.path || location.pathname.startsWith(item.path + '/');
               return (
                 <Link
                   key={item.path}
