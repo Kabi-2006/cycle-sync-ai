@@ -79,11 +79,15 @@ export default function ForgotPassword() {
                 disabled={busy || cooldown > 0}
                 onClick={handleResend}
               >
-                {busy ? "Sending…" : cooldown > 0 ? `Resend email in ${cooldown}s` : "Resend reset email"}
+                {busy
+                  ? "Sending reset email…"
+                  : cooldown > 0
+                    ? `Resend email in ${cooldown}s`
+                    : "Resend reset email"}
               </Button>
-              <Link to="/auth">
-                <Button variant="outline" className="w-full">Back to sign in</Button>
-              </Link>
+              <Button variant="outline" className="w-full" asChild>
+                <Link to="/auth">Back to sign in</Link>
+              </Button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
