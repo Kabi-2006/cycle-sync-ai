@@ -9,6 +9,7 @@ import {
   Menu,
   X,
   LogOut,
+  Heart,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -19,6 +20,7 @@ const navItems = [
   { path: '/dashboard', label: 'Dashboard', icon: Home },
   { path: '/tasks', label: 'Tasks', icon: CheckSquare },
   { path: '/plan', label: 'AI Planner', icon: Sparkles },
+  { path: '/chat', label: 'Mood Companion', icon: Heart },
   { path: '/insights', label: 'Insights', icon: Calendar },
   { path: '/integrations', label: 'Integrations', icon: LinkIcon },
   { path: '/settings', label: 'Settings', icon: Settings },
